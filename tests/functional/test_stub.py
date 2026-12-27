@@ -50,6 +50,35 @@ class TestStubber(unittest.TestCase):
         response = self.client.list_objects(Bucket='foo')
         self.assertEqual(response, service_response)
 
+    def test_stubber_returns_event_stream(self):
+        events = [{'Records': {'Payload': b'data'}}, {'End': {}}]
+        for payload, expected in (
+            (events, events),
+            (iter(events), events),
+            ([], []),
+        ):
+            with self.subTest(payload=payload):
+                self.stubber.add_response(
+                    'select_object_content', {'Payload': payload}
+                )
+                with self.stubber:
+                    response = self.client.select_object_content(
+                        Bucket='bucket',
+                        Key='key',
+                        Expression='SELECT * FROM S3Object',
+                        ExpressionType='SQL',
+                        InputSerialization={'CSV': {}},
+                        OutputSerialization={'CSV': {}},
+                    )
+                self.assertEqual(list(response['Payload']), expected)
+
+    def test_stubber_validates_each_event(self):
+        events = [{'Records': {'Payload': b'data'}}, {'Invalid': {}}]
+        with self.assertRaisesRegex(ParamValidationError, 'Unknown parameter'):
+            self.stubber.add_response(
+                'select_object_content', {'Payload': events}
+            )
+
     def test_context_manager_returns_response(self):
         service_response = {'ResponseMetadata': {'foo': 'bar'}}
         self.stubber.add_response('list_objects', service_response)

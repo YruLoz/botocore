@@ -12,15 +12,18 @@
 # language governing permissions and limitations under the License.
 import copy
 from collections import deque
+from collections.abc import Iterator
 from pprint import pformat
 
 from botocore.awsrequest import AWSResponse
+from botocore.eventstream import EventStream
 from botocore.exceptions import (
     ParamValidationError,
     StubAssertionError,
     StubResponseError,
     UnStubbedResponseError,
 )
+from botocore.model import ListShape
 from botocore.validate import validate_parameters
 
 
@@ -235,7 +238,9 @@ class Stubber:
         :type method: str
 
         :param service_response: A dict response stub. Provided parameters will
-            be validated against the service model.
+            be validated against the service model. For event streams, pass a
+            list of events or an iterator. Iterator events are validated as
+            they are consumed.
         :type service_response: dict
 
         :param expected_params: A dictionary of the expected parameters to
@@ -258,7 +263,9 @@ class Stubber:
         http_response = AWSResponse(None, 200, {}, None)
 
         operation_name = self.client.meta.method_to_api_mapping.get(method)
-        self._validate_operation_response(operation_name, service_response)
+        service_response = self._validate_operation_response(
+            operation_name, service_response
+        )
 
         # Add the service_response to the queue for returning responses
         response = {
@@ -437,7 +444,35 @@ class Stubber:
             response = copy.copy(service_response)
             del response['ResponseMetadata']
 
+        stream_name = output_shape.event_stream_name if output_shape else None
+        if stream_name and stream_name in response:
+            events = response[stream_name]
+            event_shape = output_shape.members[stream_name]
+            if isinstance(events, (Iterator, EventStream)):
+                service_response = service_response.copy()
+                service_response[stream_name] = self._validated_events(
+                    events, event_shape
+                )
+                response = response.copy()
+                response[stream_name] = []
+            if isinstance(response[stream_name], (list, tuple)):
+                # The model describes one event. Validate the sequence without
+                # modifying the cached operation model.
+                stream = ListShape(stream_name, {'type': 'list'})
+                stream.member = event_shape
+                output_shape = copy.copy(output_shape)
+                output_shape.members = {
+                    **output_shape.members,
+                    stream_name: stream,
+                }
+
         self._validate_response(output_shape, response)
+        return service_response
+
+    def _validated_events(self, events, event_shape):
+        for event in events:
+            validate_parameters(event, event_shape)
+            yield event
 
     def _validate_response(self, shape, response):
         if shape is not None:
