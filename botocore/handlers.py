@@ -36,7 +36,6 @@ from botocore.args import ClientConfigString
 from botocore.compat import (
     MD5_AVAILABLE,  # noqa: F401
     ETree,
-    OrderedDict,
     XMLParseError,
     ensure_bytes,
     get_md5,
@@ -307,10 +306,7 @@ def decode_quoted_jsondoc(value):
 def json_decode_template_body(parsed, **kwargs):
     if 'TemplateBody' in parsed:
         try:
-            value = json.loads(
-                parsed['TemplateBody'], object_pairs_hook=OrderedDict
-            )
-            parsed['TemplateBody'] = value
+            parsed['TemplateBody'] = json.loads(parsed['TemplateBody'])
         except (ValueError, TypeError):
             logger.debug('error loading JSON', exc_info=True)
 

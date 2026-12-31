@@ -25,7 +25,7 @@ import botocore.session
 from botocore import handlers
 from botocore.args import ClientConfigString
 from botocore.awsrequest import AWSRequest
-from botocore.compat import OrderedDict, quote
+from botocore.compat import quote
 from botocore.config import Config
 from botocore.credentials import Credentials
 from botocore.docs.bcdoc.restdoc import DocumentStructure
@@ -741,24 +741,30 @@ class TestHandlers(BaseSessionTest):
         # an error response.
         self.assertEqual(original, handler_input)
 
-    def test_does_decode_template_body_in_order(self):
-        expected_ordering = OrderedDict(
-            [
-                ('TemplateVersion', 1.0),
-                ('APropertyOfSomeKind', 'a value'),
-                ('list', [1, 2, 3]),
-                ('nested', OrderedDict([('key', 'value'), ('foo', 'bar')])),
-            ]
-        )
-        template_string = json.dumps(expected_ordering)
+    def test_decodes_template_body_as_plain_dicts_in_order(self):
+        template = {
+            'TemplateVersion': 1.0,
+            'APropertyOfSomeKind': 'a value',
+            'list': [1, 2, 3],
+            'nested': {'key': 'value', 'foo': 'bar'},
+        }
+        template_string = json.dumps(template)
         parsed_response = {'TemplateBody': template_string}
 
         handlers.json_decode_template_body(parsed=parsed_response)
         result = parsed_response['TemplateBody']
 
-        self.assertTrue(isinstance(result, OrderedDict))
-        for element, expected_element in zip(result, expected_ordering):
-            self.assertEqual(element, expected_element)
+        self.assertIs(type(result), dict)
+        self.assertIs(type(result['nested']), dict)
+        self.assertEqual(json.dumps(result), template_string)
+
+    def test_preserves_yaml_template_body(self):
+        template = 'Resources:\n  Bucket:\n    Type: AWS::S3::Bucket\n'
+        parsed_response = {'TemplateBody': template}
+
+        handlers.json_decode_template_body(parsed=parsed_response)
+
+        self.assertEqual(parsed_response['TemplateBody'], template)
 
     def test_decode_json_policy(self):
         parsed = {
