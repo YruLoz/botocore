@@ -270,18 +270,14 @@ class ResponseParser:
     def parse(self, response, shape):
         """Parse the HTTP response given a shape.
 
-        :param response: The HTTP response dictionary.  This is a dictionary
-            that represents the HTTP request.  The dictionary must have the
-            following keys, ``body``, ``headers``, and ``status_code``.
+        :param response: The HTTP response dictionary with the keys
+            ``body``, ``headers``, and ``status_code``.
 
         :param shape: The model shape describing the expected output.
-        :return: Returns a dictionary representing the parsed response
-            described by the model.  In addition to the shape described from
-            the model, each response will also have a ``ResponseMetadata``
-            which contains metadata about the response, which contains at least
-            two keys containing ``RequestId`` and ``HTTPStatusCode``.  Some
-            responses may populate additional keys, but ``RequestId`` will
-            always be present.
+        :return: A dictionary containing the parsed response. In addition
+            to the modeled fields, it can include a ``ResponseMetadata``
+            dictionary with ``HTTPStatusCode``, ``HTTPHeaders``, and other
+            fields such as ``RequestId`` when available.
 
         """
         LOG.debug('Response headers: %r', response['headers'])

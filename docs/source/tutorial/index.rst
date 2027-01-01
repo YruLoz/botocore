@@ -46,3 +46,37 @@ above::
     # All instances that are in a state of pending.
     reservations = client.describe_instances(
         Filters=[{"Name": "instance-state-name", "Values": ["pending"]}])
+
+
+.. _response-metadata:
+
+Response metadata
+=================
+
+A client response can include a ``ResponseMetadata`` dictionary alongside
+operation results such as ``Reservations``. Use the EC2 client above to
+find the request ID and see how many times botocore retried the request::
+
+    response = client.describe_instances()
+    metadata = response.get('ResponseMetadata', {})
+    print(metadata.get('RequestId'))
+    print(metadata.get('RetryAttempts'))
+
+The fields in ``ResponseMetadata`` depend on the service, protocol, and
+response.
+
+* ``RequestId`` is the identifier the service assigned to the request.
+  Botocore reads it from the response headers or body when available.
+* ``HTTPStatusCode`` is the numeric HTTP status code, such as ``200``.
+* ``HTTPHeaders`` maps HTTP response header names to their values.
+  Botocore converts the names to lowercase.
+* ``RetryAttempts`` counts retries after the initial request. A value of
+  ``0`` means botocore did not retry the request.
+* If ``MaxAttemptsReached`` is ``True``, botocore made the maximum number
+  of attempts. The last attempt can still succeed.
+* ``ChecksumAlgorithm`` identifies the algorithm botocore uses to validate
+  the response body.
+* ``HostId`` is the extended request ID that Amazon S3 can return.
+
+If the service returns an error and botocore raises a ``ClientError``, you
+can look for ``ResponseMetadata`` in the exception's ``response`` dictionary.

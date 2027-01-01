@@ -193,7 +193,7 @@ Upgrading to 0.64.0
   interface into botocore going forward.
 * Response keys that are no longer in the HTTP response are not mapped
   to default values in the response dict.
-* ``ResponseMetadata`` is now always added to any successful response
+* Successful responses now include :ref:`ResponseMetadata <response-metadata>`.
 * ``Errors`` has been switch from a list of errors to a single ``Error``
   key.  Also consistently populate the ``Error`` dict on errors.
 
